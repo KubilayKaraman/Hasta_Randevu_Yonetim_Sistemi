@@ -69,6 +69,11 @@ def randevu_al():
 def randevu_iptal(randevu_id):
     return f"Randevu {randevu_id} iptal edildi."
 
+# Kullanıcı Girişi Rotası (Taslak)
+@app.route('/login')
+def login():
+    return "Kullanıcı Giriş Sayfası Yapım Aşamasında..."
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
