@@ -223,7 +223,7 @@
                                 <label class="form-label fw-semibold">Saat Seçin</label>
                                 <input type="hidden" name="saat" id="saatInput" required>
                                 <div class="slot-grid" id="slotGrid"></div>
-                                <div class="form-text" id="slotInfo">Bir saat seçin. Kırmızı işaretli saatler doludur.</div>
+                                <div class="form-text" id="slotInfo">Uygun bir saat seçin. Kırmızı saatler dolu, üstü çizili saatler geçmiştir.</div>
                             </div>
 
                             <button type="submit" id="submitBtn" class="btn btn-primary w-100 rounded-pill py-2 fw-semibold mt-2" disabled>
@@ -293,6 +293,7 @@
     <div
         id="panelData"
         data-bugun="{{ bugun }}"
+        data-suan="{{ su_an }}"
         data-appointments="{{ randevu_verileri | tojson | forceescape }}"
         data-booked="{{ dolu_saatler | tojson | forceescape }}"
         data-hours="{{ saatler | tojson | forceescape }}"
@@ -302,6 +303,7 @@
     <script>
         const panelDataEl = document.getElementById("panelData");
         const bugunStr = panelDataEl.dataset.bugun;
+        const suAnStr = panelDataEl.dataset.suan;
         const myAppointments = JSON.parse(panelDataEl.dataset.appointments);
         const bookedSlots = JSON.parse(panelDataEl.dataset.booked);
         const allHours = JSON.parse(panelDataEl.dataset.hours);
@@ -456,19 +458,24 @@
                 const myConflict = myAppointments.some(
                     a => a.tarih === chosenDate && a.saat === hour
                 );
+                const isPastHour = chosenDate === bugunStr && hour <= suAnStr;
 
                 const btn = document.createElement("button");
                 btn.type = "button";
                 btn.className = "btn slot-btn";
 
-                if (deptTaken) {
-                    btn.classList.add("btn-outline-danger");
-                    btn.disabled = true;
-                    btn.textContent = `${hour} Dolu`;
-                } else if (myConflict) {
+                if (myConflict) {
                     btn.classList.add("btn-outline-secondary");
                     btn.disabled = true;
                     btn.textContent = `${hour} Sizde`;
+                } else if (isPastHour) {
+                    btn.classList.add("btn-outline-secondary", "text-decoration-line-through");
+                    btn.disabled = true;
+                    btn.textContent = `${hour} Geçti`;
+                } else if (deptTaken) {
+                    btn.classList.add("btn-outline-danger");
+                    btn.disabled = true;
+                    btn.textContent = `${hour} Dolu`;
                 } else {
                     availableCount++;
                     if (selectedHour === hour) {
@@ -491,10 +498,12 @@
                 slotInfo.textContent = `Seçilen randevu: ${formatTrDate(chosenDate)} saat ${selectedHour} (${chosenDept})`;
                 submitBtn.disabled = false;
             } else if (availableCount === 0) {
-                slotInfo.textContent = "Bu tarih ve bölüm için uygun saat kalmadı.";
+                slotInfo.textContent = chosenDate === bugunStr
+                    ? "Bugün için uygun saat kalmadı. Başka bir gün seçebilirsiniz."
+                    : "Bu tarih ve bölüm için uygun saat kalmadı.";
                 submitBtn.disabled = true;
             } else {
-                slotInfo.textContent = "Uygun bir saat seçin. Kırmızı saatler doludur.";
+                slotInfo.textContent = "Uygun bir saat seçin. Kırmızı saatler dolu, üstü çizili saatler geçmiştir.";
                 submitBtn.disabled = true;
             }
         }

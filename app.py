@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 import hmac
 import os
 import sentry_sdk
@@ -176,7 +176,9 @@ def panel():
         .all()
     )
 
-    bugun = date.today().isoformat()
+    bugun_dt = datetime.now()
+    bugun = bugun_dt.date().isoformat()
+    su_an = bugun_dt.strftime('%H:%M')
     yaklasan_sayi = sum(1 for r in randevular if r.tarih >= bugun)
     gecmis_sayi = len(randevular) - yaklasan_sayi
 
@@ -203,6 +205,7 @@ def panel():
         bolumler=BOLUMLER,
         saatler=SAATLER,
         bugun=bugun,
+        su_an=su_an,
         yaklasan_sayi=yaklasan_sayi,
         gecmis_sayi=gecmis_sayi,
     )
@@ -218,7 +221,9 @@ def randevu_al():
     bolum = request.form.get('bolum', '').strip()
     tarih = request.form.get('tarih', '').strip()
     saat = request.form.get('saat', '').strip()
-    bugun = date.today().isoformat()
+    simdi = datetime.now()
+    bugun = simdi.date().isoformat()
+    su_an = simdi.strftime('%H:%M')
 
     if bolum not in BOLUMLER or saat not in SAATLER or not tarih:
         flash("Lütfen geçerli bölüm, tarih ve saat seçin.", "danger")
@@ -233,6 +238,10 @@ def randevu_al():
     tarih = secilen_tarih.isoformat()
     if tarih < bugun:
         flash("Geçmiş bir tarihe randevu alınamaz.", "danger")
+        return redirect(url_for('panel'))
+
+    if tarih == bugun and saat <= su_an:
+        flash("Geçmiş bir saate randevu alınamaz.", "danger")
         return redirect(url_for('panel'))
 
     mevcut = Randevu.query.filter_by(
