@@ -1,4 +1,5 @@
 from datetime import date
+import hmac
 import os
 import sentry_sdk
 from sentry_sdk.integrations.flask import FlaskIntegration
@@ -288,6 +289,110 @@ def randevu_iptal(randevu_id):
 
     flash(f"Randevu #{randevu_id} iptal edildi.", "info")
     return redirect(url_for('panel'))
+
+
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if session.get('is_admin'):
+        return redirect(url_for('admin_panel'))
+
+    if request.method == 'POST':
+        admin_sifre = os.environ.get('ADMIN_PASSWORD')
+        if not admin_sifre:
+            flash(
+                "ADMIN_PASSWORD .env dosyasında tanımlı değil!",
+                "warning",
+            )
+            return redirect(url_for('admin_login'))
+
+        girilen = request.form.get('sifre', '')
+        if hmac.compare_digest(
+            girilen.encode('utf-8'),
+            admin_sifre.encode('utf-8'),
+        ):
+            session['is_admin'] = True
+            flash("Yönetici girişi yapıldı.", "success")
+            return redirect(url_for('admin_panel'))
+
+        flash("Yönetici şifresi hatalı!", "danger")
+        return redirect(url_for('admin_login'))
+
+    return render_template('admin_login.html')
+
+
+@app.route('/admin/logout')
+def admin_logout():
+    session.pop('is_admin', None)
+    flash("Yönetici oturumu kapatıldı.", "info")
+    return redirect(url_for('admin_login'))
+
+
+@app.route('/admin')
+def admin_panel():
+    if not session.get('is_admin'):
+        return redirect(url_for('admin_login'))
+
+    hastalar = Hasta.query.order_by(Hasta.id.asc()).all()
+    randevular = (
+        Randevu.query
+        .order_by(Randevu.tarih.asc(), Randevu.saat.asc())
+        .all()
+    )
+    bugun = date.today().isoformat()
+    yaklasan_sayi = sum(1 for r in randevular if r.tarih >= bugun)
+
+    return render_template(
+        'admin.html',
+        hastalar=hastalar,
+        randevular=randevular,
+        bugun=bugun,
+        yaklasan_sayi=yaklasan_sayi,
+    )
+
+
+@app.route('/admin/hasta_sil/<int:hasta_id>', methods=['POST'])
+def admin_hasta_sil(hasta_id):
+    if not session.get('is_admin'):
+        flash("Bu işlem için yönetici girişi gerekli.", "warning")
+        return redirect(url_for('admin_login'))
+
+    hasta = db.session.get(Hasta, hasta_id)
+    if not hasta:
+        flash("Silinecek hasta bulunamadı.", "danger")
+        return redirect(url_for('admin_panel'))
+
+    Randevu.query.filter_by(hasta_id=hasta_id).delete()
+    ad_soyad = hasta.ad_soyad
+    db.session.delete(hasta)
+    db.session.commit()
+
+    if session.get('hasta_id') == hasta_id:
+        session.pop('hasta_id', None)
+        session.pop('ad_soyad', None)
+
+    flash(
+        f"{ad_soyad} (#{hasta_id}) ve randevuları silindi.",
+        "info",
+    )
+    return redirect(url_for('admin_panel'))
+
+
+@app.route('/admin/randevu_sil/<int:randevu_id>', methods=['POST'])
+def admin_randevu_sil(randevu_id):
+    if not session.get('is_admin'):
+        flash("Bu işlem için yönetici girişi gerekli.", "warning")
+        return redirect(url_for('admin_login'))
+
+    randevu = db.session.get(Randevu, randevu_id)
+    if not randevu:
+        flash("Silinecek randevu bulunamadı.", "danger")
+        return redirect(url_for('admin_panel'))
+
+    db.session.delete(randevu)
+    db.session.commit()
+
+    flash(f"Randevu #{randevu_id} silindi.", "info")
+    return redirect(url_for('admin_panel'))
 
 
 @app.route('/hata-test')
