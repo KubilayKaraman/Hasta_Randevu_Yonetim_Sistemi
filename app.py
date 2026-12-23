@@ -1,4 +1,6 @@
 import os
+import sentry_sdk
+from sentry_sdk.integrations.flask import FlaskIntegration
 from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -6,6 +8,11 @@ from flask_migrate import Migrate
 from werkzeug.security import generate_password_hash
 
 load_dotenv()
+
+sentry_sdk.init(
+    dsn=os.environ.get("SENTRY_DSN"),
+    integrations=[FlaskIntegration()],
+)
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
@@ -97,6 +104,13 @@ def randevu_iptal(randevu_id):
 @app.route('/login')
 def login():
     return "Kullanıcı Giriş Sayfası Yapım Aşamasında..."
+
+# Hata Test Rotası (Sentry Doğrulama)
+
+
+@app.route('/hata-test')
+def hata_test():
+    return 1 / 0
 
 
 if __name__ == '__main__':
