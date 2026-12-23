@@ -1,0 +1,10 @@
+.env
+.git/
+.github/
+__pycache__/
+*.pyc
+instance/
+*.db
+docker.txt
+github link.docx
+.pytest_cache/
